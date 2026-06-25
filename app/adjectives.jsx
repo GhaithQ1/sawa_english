@@ -8,9 +8,15 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from 'expo-router';
+import { useScreenTheme } from "../src/hooks/useScreenTheme";
+import { trackScreen } from "../src/analytics";
+import { useMemo, useEffect } from "react";
 export default function adjectives() {
   const insets = useSafeAreaInsets();
  const router = useRouter();
+ const { colors } = useScreenTheme();
+ const styles = useMemo(() => createStyles(colors), [colors]);
+ useEffect(() => { trackScreen("adjectives"); }, []);
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* صورة صغيرة (أيقونة أو رسمة) */}
@@ -21,11 +27,11 @@ export default function adjectives() {
       />
 
       {/* عنوان "مرحباً" كبير */}
-      <Text style={styles.title}><Text style={{color:"#f3c000"}}>أهلاً بك</Text> adjectives </Text>
+      <Text style={styles.title}><Text style={{color: colors.accent}}>أهلاً بك</Text> adjectives </Text>
 
       {/* النص الترحيبي البسيط */}
       <Text style={styles.subtitle}>
-          أنت <Text style={{color:"#f3c000",fontWeight:"bold"}}>الآن</Text> على بعد كلمات قليلة من تحسين لغتك.
+          أنت <Text style={{color: colors.accent, fontWeight:"bold"}}>الآن</Text> على بعد كلمات قليلة من تحسين لغتك.
            
            كل كلمة تتعلمها تقرّبك أكثر للطلاقة.
             جهّز نفسك لرحلة ممتعة مع الكلمات.
@@ -44,10 +50,10 @@ export default function adjectives() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#202c39",
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 30,
@@ -61,20 +67,20 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 25,
     fontWeight: "bold",
-    color: "#fff",
+    color: colors.textPrimary,
     marginBottom: 15,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 15,
-    color: "#dfdfdf",
+    color: colors.textParagraph,
     textAlign: "center",
     // lineHeight: 28,
     marginBottom: 40,
   },
 buttonText: {
   width: 250,
-  backgroundColor: "#f3c000",
+  backgroundColor: colors.accent,
   paddingVertical: 14,
   paddingHorizontal: 40,
   borderRadius: 10,
@@ -86,13 +92,10 @@ buttonText: {
   shadowRadius: 4,               // قلل نصف القطر ليصبح الظل حاداً
 elevation: 2,                   // للأندرويد (قيمة أعلى = ظل أوضح)
   
-  color: "#202c39",
+  color: colors.background,
   fontSize: 18,
   fontWeight: "bold",
   textAlign: 'center',
 }
 
 });
-
-
-

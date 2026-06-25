@@ -1223,7 +1223,7 @@
     {
       "id": 2,
       "word": "Store",
-      "translation": "متجر",
+      "translation": "متجر/متجر الكتروني",
       "sentences": [
         {
           "english": "She buys clothes at the store.",

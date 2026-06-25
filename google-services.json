@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "174721267178",
+    "project_id": "sawa-c3730",
+    "storage_bucket": "sawa-c3730.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:174721267178:android:a17507bd9ee08a1586ee93",
+        "android_client_info": {
+          "package_name": "com.sawaenglish.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwllZS9xVCfPgA2TmOKZ3N_KDBtsxlqE8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,13 +1,18 @@
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "../../src/theme/ThemeContext";
 
 export default function QuizPopup({ visible, wordCount, onQuiz, onLater }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.popup}>
           <View style={styles.iconContainer}>
-            <Ionicons name="trophy" size={60} color="#ffd700" />
+            <Ionicons name="trophy" size={60} color={colors.warning} />
           </View>
           <Text style={styles.title}>تهانينا!</Text>
           <Text style={styles.message}>
@@ -16,7 +21,7 @@ export default function QuizPopup({ visible, wordCount, onQuiz, onLater }) {
           <Text style={styles.subMessage}>اكتشف مدى تقدمك في آخر الكلمات</Text>
           <View style={styles.buttonsContainer}>
             <TouchableOpacity style={styles.primaryButton} onPress={onQuiz}>
-              <Ionicons name="school" size={20} color="#202c39" />
+              <Ionicons name="school" size={20} color={colors.textOnAccent} />
               <Text style={styles.primaryButtonText}>اختبر نفسي</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.secondaryButton} onPress={onLater}>
@@ -29,7 +34,7 @@ export default function QuizPopup({ visible, wordCount, onQuiz, onLater }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
@@ -38,7 +43,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   popup: {
-    backgroundColor: "#2a3643",
+    backgroundColor: colors.card,
     borderRadius: 24,
     paddingVertical: 35,
     paddingHorizontal: 30,
@@ -46,13 +51,13 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 340,
     borderWidth: 1.5,
-    borderColor: "#f3c000",
+    borderColor: colors.accent,
   },
   iconContainer: {
     width: 90,
     height: 90,
     borderRadius: 45,
-    backgroundColor: "rgba(255, 215, 0, 0.15)",
+    backgroundColor: colors.warning + "26",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
@@ -60,12 +65,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#fff",
+    color: colors.textPrimary,
     marginBottom: 10,
   },
   message: {
     fontSize: 16,
-    color: "#f3c000",
+    color: colors.accent,
     textAlign: "center",
     lineHeight: 24,
     fontWeight: "bold",
@@ -73,7 +78,7 @@ const styles = StyleSheet.create({
   },
   subMessage: {
     fontSize: 13,
-    color: "#c0c0c0",
+    color: colors.textTertiary,
     textAlign: "center",
     marginBottom: 25,
   },
@@ -83,7 +88,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flexDirection: "row",
-    backgroundColor: "#f3c000",
+    backgroundColor: colors.accent,
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: "center",
@@ -93,18 +98,18 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#202c39",
+    color: colors.textOnAccent,
   },
   secondaryButton: {
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#3a4655",
+    borderColor: colors.border,
   },
   secondaryButtonText: {
     fontSize: 15,
-    color: "#8a9bb0",
+    color: colors.textSecondary,
     fontWeight: "500",
   },
 });

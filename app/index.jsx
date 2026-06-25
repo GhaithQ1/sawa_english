@@ -12,19 +12,28 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useScreenTheme } from "../src/hooks/useScreenTheme";
+import { trackScreen } from "../src/analytics";
+import { onAppOpenDone } from "../src/adState";
 export default function Index() {
 I18nManager.allowRTL(false);
 I18nManager.forceRTL(false);
   const insets = useSafeAreaInsets();
+  const { colors } = useScreenTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
+    trackScreen("index");
     (async () => {
       const level = await AsyncStorage.getItem("@selected_level");
-      if (level) router.replace('/home');
-      else setChecking(false);
+      if (level) {
+        onAppOpenDone(() => router.replace('/home'));
+      } else {
+        setChecking(false);
+      }
     })();
   }, []);
 
@@ -54,29 +63,29 @@ I18nManager.forceRTL(false);
 
         <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/plan')}>
           <LinearGradient
-            colors={["#f3c000", "#dba500"]}
+            colors={[colors.accent, "#dba500"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.button}
           >
             <Text style={styles.buttonText}>ابدأ الآن</Text>
-            <Ionicons name="arrow-forward" size={20} color="#202c39" />
+            <Ionicons name="arrow-forward" size={20} color={colors.textOnAccent} />
           </LinearGradient>
         </TouchableOpacity>
 
         <View style={styles.features}>
           <View style={styles.featureItem}>
-            <Ionicons name="book-outline" size={18} color="#f3c000" />
+            <Ionicons name="book-outline" size={18} color={colors.accent} />
             <Text style={styles.featureText}>آلاف الكلمات</Text>
           </View>
           <View style={styles.featureDivider} />
           <View style={styles.featureItem}>
-            <Ionicons name="flash-outline" size={18} color="#f3c000" />
+            <Ionicons name="flash-outline" size={18} color={colors.accent} />
             <Text style={styles.featureText}>اختبارات تفاعلية</Text>
           </View>
           <View style={styles.featureDivider} />
           <View style={styles.featureItem}>
-            <Ionicons name="stats-chart-outline" size={18} color="#f3c000" />
+            <Ionicons name="stats-chart-outline" size={18} color={colors.accent} />
             <Text style={styles.featureText}>تتبّع التقدّم</Text>
           </View>
         </View>
@@ -85,10 +94,10 @@ I18nManager.forceRTL(false);
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#202c39",
+    backgroundColor: colors.background,
   },
   centered: {
     flex: 1,
@@ -114,11 +123,11 @@ const styles = StyleSheet.create({
   badge: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#f3c000",
+    color: colors.accent,
     backgroundColor: "rgba(243,192,0,0.12)",
     paddingHorizontal: 16,
     paddingVertical: 5,
-    borderRadius: 20,
+    borderRadius: 12,
     marginBottom: 16,
     overflow: "hidden",
     letterSpacing: 1,
@@ -126,17 +135,17 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: "bold",
-    color: "#fff",
+    color: colors.textPrimary,
     textAlign: "center",
     marginBottom: 12,
     lineHeight: 38,
   },
   titleAccent: {
-    color: "#f3c000",
+    color: colors.accent,
   },
   subtitle: {
     fontSize: 14,
-    color: "#b0b8c4",
+    color: colors.textSubtitle,
     textAlign: "center",
     lineHeight: 22,
     marginBottom: 36,
@@ -149,15 +158,15 @@ const styles = StyleSheet.create({
     gap: 8,
     width: 220,
     paddingVertical: 15,
-    borderRadius: 14,
-    shadowColor: "#f3c000",
+    borderRadius: 12,
+    shadowColor: colors.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 10,
     elevation: 6,
   },
   buttonText: {
-    color: "#202c39",
+    color: colors.textOnAccent,
     fontSize: 17,
     fontWeight: "bold",
   },
@@ -179,7 +188,7 @@ const styles = StyleSheet.create({
   },
   featureText: {
     fontSize: 12,
-    color: "#8a9bb0",
+    color: colors.textSecondary,
     fontWeight: "500",
   },
 });

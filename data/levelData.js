@@ -42,7 +42,7 @@ const LEVEL_CONFIG = {
       { key: 'transport_and_travel', ar: 'مواصلات وسفر', en: 'Transport & Travel', icon: 'train-outline' },
       { key: 'directions_and_locations', ar: 'اتجاهات ومواقع', en: 'Directions & Locations', icon: 'map-outline' },
       { key: 'weather_and_climate', ar: 'طقس ومناخ', en: 'Weather & Climate', icon: 'partly-sunny-outline' },
-      { key: 'nature_and_landscape', ar: 'طبيعة ومناظر', en: 'Nature & Landscape', icon: 'mountain-outline' },
+      { key: 'nature_and_landscape', ar: 'طبيعة ومناظر', en: 'Nature & Landscape', icon: 'flower-outline' },
       { key: 'clothing_and_fashion', ar: 'ملابس وأزياء', en: 'Clothing & Fashion', icon: 'sparkles-outline' },
       { key: 'body_and_health', ar: 'جسم وصحة', en: 'Body & Health', icon: 'pulse-outline' },
       { key: 'time_and_schedule', ar: 'وقت وجدول', en: 'Time & Schedule', icon: 'calendar-outline' },
