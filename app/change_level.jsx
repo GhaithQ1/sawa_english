@@ -218,7 +218,7 @@ function ChangeLevelScreen() {
           <Text style={styles.toastText}>قريباً </Text>
         </Animated.View>
       )}
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -235,7 +235,7 @@ const createStyles = (colors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingVertical: 6,
       borderBottomWidth: 1,
       borderBottomColor: colors.card,
@@ -248,7 +248,7 @@ const createStyles = (colors) =>
       color: colors.accent,
       textAlign: "center",
     },
-    scrollContent: { paddingHorizontal: 16, paddingVertical: 20, paddingBottom: 80 },
+    scrollContent: { paddingHorizontal: 10, paddingVertical: 20, paddingBottom: 160 },
     infoCard: {
       backgroundColor: colors.card,
       borderRadius: 16,

@@ -177,7 +177,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   container: {
     backgroundColor: colors.background,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingBottom: 6,
   },
   statsRow: {

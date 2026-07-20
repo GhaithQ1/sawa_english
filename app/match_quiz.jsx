@@ -66,7 +66,7 @@ function MatchQuiz() {
       try {
         await setAudioModeAsync({ playsInSilentMode: true });
         const c = createAudioPlayer(require("../assets/sounds/correct.wav"));
-        c.volume = 0.5;
+        c.volume = 0.25;
         soundCorrect.current = c;
         const w = createAudioPlayer(require("../assets/sounds/wrong.wav"));
         w.volume = 1;
@@ -484,7 +484,7 @@ const createStyles = (colors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingVertical: 10,
       borderBottomWidth: 1,
       borderBottomColor: colors.card,

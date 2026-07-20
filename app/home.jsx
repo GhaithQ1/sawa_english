@@ -30,10 +30,10 @@ function PhrasesScreen() {
     return saved || "A1";
   };
 
-  const loadAllStats = async () => {
+  const loadAllStats = async (silent = false) => {
     try {
       if (!mounted.current) return;
-      setLoading(true);
+      if (!silent) setLoading(true);
       const currentLevel = await getCurrentLevel();
       if (!mounted.current) return;
       setLevel(currentLevel);
@@ -46,13 +46,12 @@ function PhrasesScreen() {
         const total = catData.length;
         const catSr = await getCatSRCounts(currentLevel, cat.key);
 
-        const totalLearned = catSr.learning + catSr.known + catSr.mastered + catSr.hard;
         statsData[cat.key] = {
-          learned: totalLearned,
-          memorized: catSr.mastered,
+          learned: catSr.learning + catSr.hard,
+          memorized: catSr.known + catSr.mastered,
           total,
-          learnedPercent: total > 0 ? (totalLearned / total) * 100 : 0,
-          memorizedPercent: total > 0 ? (catSr.mastered / total) * 100 : 0,
+          learnedPercent: total > 0 ? ((catSr.learning + catSr.hard) / total) * 100 : 0,
+          memorizedPercent: total > 0 ? ((catSr.known + catSr.mastered) / total) * 100 : 0,
         };
       }
       if (!mounted.current) return;
@@ -64,11 +63,11 @@ function PhrasesScreen() {
       setNewWordCount(srCount);
       setReviewCount(due);
       if (!mounted.current) return;
-      setLoading(false);
+      if (!silent) setLoading(false);
     } catch (error) {
       console.error("خطأ في تحميل الإحصائيات:", error);
       if (!mounted.current) return;
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -79,10 +78,13 @@ function PhrasesScreen() {
       for (let i = 0; i < 365; i++) {
         const d = new Date(today);
         d.setDate(d.getDate() - i);
-        const key = `progress_${d.toISOString().split("T")[0]}`;
+        const key = `progress_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const data = await AsyncStorage.getItem(key);
-        if (data && JSON.parse(data).learned > 0) streak++;
-        else break;
+        if (data) {
+          const p = JSON.parse(data);
+          if (p.opened) streak++;
+          else break;
+        } else break;
       }
       setStreakCount(streak);
     } catch {}
@@ -100,6 +102,12 @@ function PhrasesScreen() {
   useFocusEffect(
     useCallback(() => {
       trackScreen("home");
+    }, []),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAllStats(true);
     }, []),
   );
 
@@ -125,18 +133,18 @@ function PhrasesScreen() {
             <Text style={styles.streakText}>{streakCount}</Text>
             
           </TouchableOpacity>
-          {reviewCount > 0 && (
-            <TouchableOpacity
-              style={styles.headerNotifBtn}
-              onPress={() => router.push("/review")}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="notifications-outline" size={20} color={colors.accent} />
+          <TouchableOpacity
+            style={styles.headerNotifBtn}
+            onPress={() => router.push("/review")}
+            activeOpacity={0.6}
+          >
+            <Ionicons name="notifications-outline" size={20} color={colors.accent} />
+            {reviewCount > 0 && (
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>{reviewCount}</Text>
               </View>
-            </TouchableOpacity>
-          )}
+            )}
+          </TouchableOpacity>
         </View>
         <Text style={styles.pageTitle}>
           {config ? `مستوى ${config.name}` : "تصنيفات اللغة الإنجليزية"}
@@ -281,7 +289,7 @@ const createStyles = (colors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,

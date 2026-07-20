@@ -46,7 +46,7 @@ export default function BottomBar() {
     // },
     {
       key: "stats",
-      label: "الإحصائيات",
+      label: "الملف الشخصي",
       icon: "bar-chart-outline",
       activeIcon: "bar-chart",
       route: "/stats",

@@ -48,10 +48,13 @@ function QuizzesScreen() {
       for (let i = 0; i < 365; i++) {
         const d = new Date(today);
         d.setDate(d.getDate() - i);
-        const key = `progress_${d.toISOString().split("T")[0]}`;
+        const key = `progress_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const data = await AsyncStorage.getItem(key);
-        if (data && JSON.parse(data).learned > 0) streak++;
-        else break;
+        if (data) {
+          const p = JSON.parse(data);
+          if (p.opened) streak++;
+          else break;
+        } else break;
       }
       setStreakCount(streak);
     } catch {}
@@ -273,7 +276,7 @@ const createStyles = (colors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingVertical: 6,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
@@ -307,7 +310,7 @@ const createStyles = (colors) =>
     },
     tabBar: {
       flexDirection: "row",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingTop: 12,
       paddingBottom: 4,
       gap: 10,
@@ -328,7 +331,7 @@ const createStyles = (colors) =>
     tabActive: { backgroundColor: colors.accent },
     tabText: { fontSize: 13, fontWeight: "bold", color: colors.textSecondary },
     tabTextActive: { color: colors.quizzes },
-    scrollContent: { paddingHorizontal: 16, paddingBottom: 10 },
+    scrollContent: { paddingHorizontal: 10, paddingBottom: 10 },
     empty: {
       alignItems: "center",
       justifyContent: "center",

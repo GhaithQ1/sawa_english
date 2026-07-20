@@ -192,7 +192,7 @@ export default function CategoryDetail() {
         )}
       </View>
 
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -208,7 +208,7 @@ const createStyles = (colors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -223,7 +223,7 @@ const createStyles = (colors) => StyleSheet.create({
   headerSpacer: { width: 32 },
   tabBar: {
     flexDirection: "row",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingTop: 12,
     paddingBottom: 4,
     gap: 10,
@@ -246,7 +246,7 @@ const createStyles = (colors) => StyleSheet.create({
   bodyWrap: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   loadingText: { color: colors.accent, fontSize: 16 },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 120 },
+  scrollContent: { paddingHorizontal: 10, paddingBottom: 120 },
   emptyText: {
     color: colors.textSecondary,
     fontSize: 13,

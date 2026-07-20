@@ -44,7 +44,7 @@ function VocabularyDetails() {
   const [pendingAd, setPendingAd] = useState(false);
   const [showNoConnection, setShowNoConnection] = useState(false);
   const ad = useRewardedAd("ca-app-pub-2457056647075551/5986015928");
-  // const ad = useRewardedAd("ca-app-pub-3940256099942544/1712485313")
+
 
   const loadData = async () => {
     try {
@@ -112,13 +112,28 @@ function VocabularyDetails() {
   }, [ad.isEarnedReward]);
 
   const totalWords = category?.data?.length || 0;
-  const totalLearned = category?.data?.filter(w => learnedItems[w.id] || memorizedItems[w.id]).length || 0;
+  const totalLearned = category?.data?.filter(w => learnedItems[w.id]).length || 0;
 
   const handleLessonPress = (index) => {
-    setPendingLessonIdx(index);
+    const prog = progress || { completed: [], bestScores: {} };
+    if (isLessonComplete(prog, index) || index === 0 || index === 1) {
+      router.push({
+        pathname: "lesson",
+        params: { type: category.key, title: category.ar, level, lessonIndex: index },
+      });
+    } else {
+      setPendingLessonIdx(index);
+    }
   };
 
-  const startAdFlow = () => {
+  const startAdFlow = async () => {
+    try {
+      const netState = await NetInfo.fetch();
+      if (!netState.isConnected) {
+        setShowNoConnection(true);
+        return;
+      }
+    } catch {}
     setPendingAd(true);
     if (ad.isLoaded) {
       ad.show();
@@ -247,7 +262,7 @@ function VocabularyDetails() {
         </View>
       )}
 
-      {(pendingLessonIdx !== null || pendingAd) && (
+      {(pendingLessonIdx !== null || pendingAd) && !showNoConnection && (
         <View style={styles.overlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIconWrap}>
@@ -255,7 +270,7 @@ function VocabularyDetails() {
             </View>
             <Text style={styles.modalTitle}>درس مقفول</Text>
             <Text style={styles.modalDesc}>
-              شاهد إعلان لفتح هذا الدرس والوصول إلى محتواه
+               الإعلانات تساعدنا في إبقاء التعليم مجانياً
             </Text>
             {pendingAd ? (
               <View style={styles.modalBtn}>
@@ -281,7 +296,7 @@ function VocabularyDetails() {
           </View>
         </View>
       )}
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -298,7 +313,7 @@ const createStyles = (colors) =>
     header: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingVertical: 10,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
@@ -315,7 +330,7 @@ const createStyles = (colors) =>
       borderColor: colors.accent,
     },
     headerBadgeText: { fontSize: 12, fontWeight: "bold", color: colors.accent },
-    scrollContent: { paddingHorizontal: 16, paddingBottom: 80, paddingTop: 4 },
+    scrollContent: { paddingHorizontal: 10, paddingBottom: 80, paddingTop: 4 },
     sectionTitle: {
       fontSize: 14,
       fontWeight: "bold",
@@ -422,7 +437,7 @@ const createStyles = (colors) =>
     },
     modalCancel: {
       paddingVertical: 6,
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
     },
     modalCancelText: {
       fontSize: 13,

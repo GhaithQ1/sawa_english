@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import * as Speech from "expo-speech";
-import { useState, useEffect, useMemo, useCallback, memo } from "react";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import { useState, useEffect, useMemo, useCallback, memo, useRef } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Vibration } from "react-native";
 import { getCategoryData } from "../data/levelData";
 import { useScreenTheme } from "../src/hooks/useScreenTheme";
 import { trackEvent, trackScreen } from "../src/analytics";
@@ -12,6 +13,15 @@ import { XP_LEARN, XP_MEMORIZE } from "../data/levels";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 
 const PASS_THRESHOLD = 0.6;
+
+const QTYPE = {
+  AR_TO_EN: 1,
+  EN_TO_AR: 2,
+  TRUE_FALSE: 3,
+  LISTENING: 4,
+  MATCHING: 5,
+  WRITING: 6,
+};
 
 function shuffle(arr) {
   const a = [...arr];
@@ -38,14 +48,34 @@ function LessonQuiz() {
   const [finished, setFinished] = useState(false);
   const [passed, setPassed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [typingValue, setTypingValue] = useState("");
 
   const navigation = useNavigation();
+  const soundCorrect = useRef(null);
+  const soundWrong = useRef(null);
 
   useEffect(() => {
     navigation.setOptions({ headerShown: false });
     trackScreen("lesson_quiz");
     loadQuiz();
+    loadSounds();
+    return () => {
+      if (soundCorrect.current) soundCorrect.current.remove();
+      if (soundWrong.current) soundWrong.current.remove();
+    };
   }, []);
+
+  const loadSounds = async () => {
+    try {
+      await setAudioModeAsync({ playsInSilentMode: true });
+      const c = createAudioPlayer(require("../assets/sounds/current.mpeg"));
+      c.volume = 0.03;
+      soundCorrect.current = c;
+      const w = createAudioPlayer(require("../assets/sounds/wrong.wav"));
+      w.volume = 1;
+      soundWrong.current = w;
+    } catch {}
+  };
 
   const loadQuiz = () => {
     const allWords = getCategoryData(level, type) || [];
@@ -58,28 +88,84 @@ function LessonQuiz() {
       return;
     }
 
-    const qs = lessonWords.map((w) => {
-      const isEnToAr = Math.random() > 0.5;
-      const distractors = shuffle(allWords.filter((x) => x.id !== w.id)).slice(0, 3);
-      const options = shuffle([
-        { text: isEnToAr ? w.translation : w.word, correct: true },
-        ...distractors.map((d) => ({
-          text: isEnToAr ? d.translation : d.word,
-          correct: false,
-        })),
-      ]);
-      return {
-        word: w.word,
-        translation: w.translation,
-        prompt: isEnToAr ? w.word : w.translation,
-        answer: isEnToAr ? w.translation : w.word,
-        options,
-        type: isEnToAr ? "EN_TO_AR" : "AR_TO_EN",
-      };
-    });
+    const allTypes = [QTYPE.AR_TO_EN, QTYPE.EN_TO_AR, QTYPE.TRUE_FALSE, QTYPE.LISTENING, QTYPE.MATCHING, QTYPE.WRITING];
+    const selectedTypes = shuffle(allTypes).slice(0, lessonWords.length);
+    const qs = lessonWords.map((w, idx) => generateQuestion(w, selectedTypes[idx], allWords));
 
     setQuestions(shuffle(qs));
     setLoading(false);
+  };
+
+  const generateQuestion = (w, qtype, allWords) => {
+    const others = () => shuffle(allWords.filter((x) => x.id !== w.id));
+
+    switch (qtype) {
+      case QTYPE.AR_TO_EN: {
+        const wrong = others().slice(0, 3);
+        return {
+          word: w.word, translation: w.translation, qtype,
+          promptText: w.translation, promptLabel: "اختر الكلمة الإنجليزية:",
+          options: shuffle([
+            { text: w.word, correct: true },
+            ...wrong.map(d => ({ text: d.word, correct: false })),
+          ]),
+        };
+      }
+      case QTYPE.EN_TO_AR: {
+        const wrong = others().slice(0, 3);
+        return {
+          word: w.word, translation: w.translation, qtype,
+          promptText: w.word, promptLabel: "اختر الترجمة العربية:",
+          options: shuffle([
+            { text: w.translation, correct: true },
+            ...wrong.map(d => ({ text: d.translation, correct: false })),
+          ]),
+        };
+      }
+      case QTYPE.TRUE_FALSE: {
+        const isCorrect = Math.random() > 0.5;
+        const otherWords = allWords.filter(x => x.id !== w.id);
+        const wrongTranslation = otherWords.length > 0 ? shuffle(otherWords)[0].translation : w.translation;
+        return {
+          word: w.word, translation: w.translation, qtype,
+          promptText: w.word, promptLabel: "هل الترجمة صحيحة؟",
+          showTranslation: isCorrect ? w.translation : wrongTranslation,
+          options: [
+            { text: "صح", correct: isCorrect },
+            { text: "خطأ", correct: !isCorrect },
+          ],
+        };
+      }
+      case QTYPE.LISTENING: {
+        const wrong = others().slice(0, 3);
+        return {
+          word: w.word, translation: w.translation, qtype,
+          promptText: "اضغط لإعادة الاستماع", promptLabel: "استمع واختر الإجابة الصحيحة:",
+          options: shuffle([
+            { text: w.word, correct: true },
+            ...wrong.map(d => ({ text: d.word, correct: false })),
+          ]),
+        };
+      }
+      case QTYPE.MATCHING: {
+        const wrong = others().slice(0, 3);
+        return {
+          word: w.word, translation: w.translation, qtype,
+          promptText: w.translation, promptLabel: "اختر الكلمة المناسبة:",
+          options: shuffle([
+            { text: w.word, correct: true },
+            ...wrong.map(d => ({ text: d.word, correct: false })),
+          ]),
+        };
+      }
+      case QTYPE.WRITING: {
+        return {
+          word: w.word, translation: w.translation, qtype,
+          promptText: w.translation, promptLabel: "اكتب الكلمة الإنجليزية:",
+          options: [],
+        };
+      }
+    }
   };
 
   const handleAnswer = useCallback((option) => {
@@ -88,19 +174,47 @@ function LessonQuiz() {
     setAnswered(true);
     if (option.correct) {
       setScore((s) => s + 1);
+      soundCorrect.current?.seekTo(0);
+      soundCorrect.current?.play();
+    } else {
+      Vibration.vibrate(200);
+      soundWrong.current?.seekTo(0);
+      soundWrong.current?.play();
     }
   }, [answered]);
+
+  const handleWritingSubmit = useCallback(() => {
+    if (answered) return;
+    const q = questions[currentQ];
+    const correct = typingValue.trim().toLowerCase() === q.word.toLowerCase();
+    setAnswered(true);
+    setSelected(typingValue);
+    if (correct) {
+      setScore((s) => s + 1);
+      soundCorrect.current?.seekTo(0);
+      soundCorrect.current?.play();
+    } else {
+      Vibration.vibrate(200);
+      soundWrong.current?.seekTo(0);
+      soundWrong.current?.play();
+    }
+  }, [answered, typingValue, questions, currentQ]);
+
+  useEffect(() => {
+    const q = questions[currentQ];
+    if (q && q.qtype === QTYPE.LISTENING) {
+      Speech.speak(q.word, { language: "en-GB", rate: 0.75 });
+    }
+  }, [currentQ, questions]);
 
   const nextQuestion = useCallback(() => {
     if (currentQ < questions.length - 1) {
       setCurrentQ((q) => q + 1);
       setAnswered(false);
       setSelected(null);
+      setTypingValue("");
     } else {
-      const finalScore = score + (answered && selected && questions[currentQ].options.find(o => o.text === selected)?.correct ? 0 : 0);
-      const wasCorrect = questions[currentQ].options.find(o => o.text === selected)?.correct;
-      const final = wasCorrect ? score : score;
-      const pct = final / questions.length;
+      const pct = score / questions.length;
       const passedQuiz = pct >= PASS_THRESHOLD;
       setPassed(passedQuiz);
       setFinished(true);
@@ -110,12 +224,12 @@ function LessonQuiz() {
         level,
         category: type,
         lesson: lessonIndex,
-        score: final,
+        score,
         total: questions.length,
         passed: passedQuiz ? "yes" : "no",
       });
     }
-  }, [currentQ, questions.length, score, answered, selected, level, type, lessonIndex]);
+  }, [currentQ, questions.length, score, level, type, lessonIndex]);
 
   const retry = () => {
     setCurrentQ(0);
@@ -124,6 +238,7 @@ function LessonQuiz() {
     setSelected(null);
     setFinished(false);
     setPassed(false);
+    setTypingValue("");
     loadQuiz();
   };
 
@@ -180,6 +295,45 @@ function LessonQuiz() {
   const q = questions[currentQ];
   if (!q) return null;
 
+  const renderPrompt = () => {
+    switch (q.qtype) {
+      case QTYPE.TRUE_FALSE:
+        return (
+          <>
+            <Text style={styles.promptLabel}>{q.promptLabel}</Text>
+            <View style={styles.tfCard}>
+              <Text style={styles.promptText}>{q.promptText}</Text>
+              <View style={styles.tfDivider} />
+              <Text style={styles.tfTranslation}>{q.showTranslation}</Text>
+            </View>
+          </>
+        );
+      case QTYPE.LISTENING:
+        return (
+          <>
+            <Text style={styles.promptLabel}>{q.promptLabel}</Text>
+            <TouchableOpacity
+              style={styles.listenCard}
+              onPress={() => {
+                Speech.stop();
+                Speech.speak(q.word, { language: "en-GB", rate: 0.75 });
+              }}
+            >
+              <Ionicons name="volume-high" size={30} color={colors.accent} />
+              <Text style={styles.listenText}>{q.promptText}</Text>
+            </TouchableOpacity>
+          </>
+        );
+      default:
+        return (
+          <>
+            <Text style={styles.promptLabel}>{q.promptLabel}</Text>
+            <Text style={styles.promptText}>{q.promptText}</Text>
+          </>
+        );
+    }
+  };
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
@@ -200,40 +354,77 @@ function LessonQuiz() {
           <View style={[styles.progressBarFill, { width: `${((currentQ + 1) / questions.length) * 100}%` }]} />
         </View>
 
-        <Text style={styles.promptLabel}>
-          {q.type === "EN_TO_AR" ? "اختر الترجمة الصحيحة:" : "اختر الكلمة الإنجليزية:"}
-        </Text>
-        <Text style={styles.promptText}>{q.prompt}</Text>
+        {renderPrompt()}
 
-        <View style={styles.optionsGrid}>
-          {q.options.map((option, i) => {
-            let btnStyle = styles.optionBtn;
-            let textStyle = styles.optionText;
-            if (answered) {
-              if (option.correct) {
-                btnStyle = [styles.optionBtn, styles.optionCorrect];
-                textStyle = [styles.optionText, { color: colors.textOnAccent }];
-              } else if (option.text === selected) {
-                btnStyle = [styles.optionBtn, styles.optionWrong];
-                textStyle = [styles.optionText, { color: colors.textOnAccent }];
-              } else {
-                btnStyle = [styles.optionBtn, styles.optionDisabled];
-                textStyle = [styles.optionText, { color: colors.textTertiary }];
-              }
-            }
-            return (
-              <TouchableOpacity
-                key={i}
-                style={btnStyle}
-                onPress={() => handleAnswer(option)}
-                disabled={answered}
-                activeOpacity={0.7}
-              >
-                <Text style={textStyle}>{option.text}</Text>
+        {q.qtype === QTYPE.WRITING ? (
+          <View style={styles.writingArea}>
+            <TextInput
+              style={[styles.typingInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.textPrimary }]}
+              value={typingValue}
+              onChangeText={setTypingValue}
+              placeholder="اكتب الكلمة..."
+              placeholderTextColor={colors.textTertiary}
+              autoCorrect={false}
+              autoCapitalize="none"
+              editable={!answered}
+              onSubmitEditing={handleWritingSubmit}
+            />
+            {!answered && (
+              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: colors.accent }]} onPress={handleWritingSubmit}>
+                <Text style={styles.submitBtnText}>تأكيد</Text>
               </TouchableOpacity>
-            );
-          })}
-        </View>
+            )}
+            {answered && (
+              <View style={[styles.feedbackCard, { backgroundColor: selected.trim().toLowerCase() === q.word.toLowerCase() ? "#1b5e20" : "#b71c1c" }]}>
+                <Ionicons
+                  name={selected.trim().toLowerCase() === q.word.toLowerCase() ? "checkmark-circle" : "close-circle"}
+                  size={28}
+                  color={selected.trim().toLowerCase() === q.word.toLowerCase() ? "#4CAF50" : "#F44336"}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: selected.trim().toLowerCase() === q.word.toLowerCase() ? "#ffffff" : "#ffffff", fontWeight: "bold", fontSize: 15 }}>
+                    {selected.trim().toLowerCase() === q.word.toLowerCase() ? "إجابة صحيحة!" : "إجابة خاطئة"}
+                  </Text>
+                  {selected.trim().toLowerCase() !== q.word.toLowerCase() && (
+                    <Text style={{ color: '#ffffff', fontSize: 13, marginTop: 2 }}>
+                      الإجابة الصحيحة: {q.word}
+                    </Text>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
+        ) : (
+          <View style={styles.optionsGrid}>
+            {q.options.map((option, i) => {
+              let btnStyle = styles.optionBtn;
+              let textStyle = styles.optionText;
+              if (answered) {
+                if (option.correct) {
+                  btnStyle = [styles.optionBtn, styles.optionCorrect];
+                  textStyle = [styles.optionText, { color: colors.textOnAccent }];
+                } else if (option.text === selected) {
+                  btnStyle = [styles.optionBtn, styles.optionWrong];
+                  textStyle = [styles.optionText, { color: colors.textOnAccent }];
+                } else {
+                  btnStyle = [styles.optionBtn, styles.optionDisabled];
+                  textStyle = [styles.optionText, { color: colors.textTertiary }];
+                }
+              }
+              return (
+                <TouchableOpacity
+                  key={i}
+                  style={btnStyle}
+                  onPress={() => handleAnswer(option)}
+                  disabled={answered}
+                  activeOpacity={0.7}
+                >
+                  <Text style={textStyle}>{option.text}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </View>
 
       <View style={styles.footer}>
@@ -246,14 +437,9 @@ function LessonQuiz() {
           <Text style={[styles.nextBtnText, !answered && { color: colors.textTertiary }]}>
             {currentQ < questions.length - 1 ? "التالي" : "النتيجة"}
           </Text>
-          <Ionicons
-            name="chevron-back"
-            size={20}
-            color={!answered ? colors.textTertiary : "#202c39"}
-          />
         </TouchableOpacity>
       </View>
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -268,7 +454,7 @@ const createStyles = (colors) => StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -286,7 +472,7 @@ const createStyles = (colors) => StyleSheet.create({
     borderColor: colors.accent,
   },
   progressBadgeText: { fontSize: 12, fontWeight: "bold", color: colors.accent },
-  questionArea: { flex: 1, paddingHorizontal: 20, paddingTop: 20 },
+  questionArea: { flex: 1, paddingHorizontal: 10, paddingTop: 20 },
   progressBarBg: {
     height: 4,
     backgroundColor: colors.border,
@@ -301,45 +487,120 @@ const createStyles = (colors) => StyleSheet.create({
     fontWeight: "bold",
     color: colors.textPrimary,
     textAlign: "center",
-    marginBottom: 32,
+    marginBottom:20,
   },
-  optionsGrid: { gap: 12 },
-  optionBtn: {
-    paddingVertical: 16,
+  tfCard: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    paddingVertical: 20,
     paddingHorizontal: 20,
+    alignItems: "center",
+    marginBottom: 32,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+  },
+  tfDivider: {
+    width: 40,
+    height: 2,
+    backgroundColor: colors.accent,
+    marginVertical: 12,
+  },
+  tfTranslation: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: colors.textPrimary,
+  },
+  listenCard: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    marginBottom: 32,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+  },
+  listenText: {
+    fontSize: 14,
+    color: colors.textTertiary,
+    marginTop: 12,
+  },
+  optionsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    justifyContent: "center",
+    
+  },
+  optionBtn: {
+    width: "48%",
+    aspectRatio: 1,
+    alignItems: "center",
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.cardBackground,
-    alignItems: "center",
+    paddingVertical: 30,
   },
   optionCorrect: { backgroundColor: "#4CAF50", borderColor: "#4CAF50" },
   optionWrong: { backgroundColor: "#F44336", borderColor: "#F44336" },
   optionDisabled: { opacity: 0.5 },
-  optionText: { fontSize: 17, color: colors.textPrimary, fontWeight: "500" },
+  optionText: { fontSize: 16, color: colors.textPrimary, fontWeight: "600", textAlign: "center" },
+  writingArea: {
+    flex: 1,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  typingInput: {
+    width: "100%",
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    fontSize: 18,
+    textAlign: "center",
+    marginBottom: 16,
+  },
+  submitBtn: {
+    paddingVertical: 14,
+    paddingHorizontal: 48,
+    borderRadius: 24,
+    alignItems: "center",
+  },
+  submitBtnText: { fontSize: 16, fontWeight: "bold", color: "#202c39" },
+  feedbackCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    padding: 14,
+    gap: 10,
+    width: "100%",
+    marginTop: 16,
+  },
   footer: {
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    alignItems: "flex-end",
+    alignItems: "center",
+    marginBottom:20
   },
   nextBtn: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    justifyContent: "center",
     backgroundColor: colors.accent,
-    paddingVertical: 12,
-    paddingHorizontal: 28,
-    borderRadius: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 60,
+    borderRadius: 28,
+    width: "80%",
   },
   nextBtnDisabled: { backgroundColor: colors.border },
-  nextBtnText: { fontSize: 15, fontWeight: "bold", color: "#202c39" },
+  nextBtnText: { fontSize: 16, fontWeight: "bold", color: "#202c39" },
   resultContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 32,
+    paddingHorizontal: 10,
   },
   resultTitle: { fontSize: 24, fontWeight: "bold", color: colors.textPrimary, marginTop: 16, marginBottom: 8 },
   resultScore: { fontSize: 48, fontWeight: "bold", color: colors.accent, marginBottom: 16 },

@@ -207,7 +207,7 @@ function AllWords() {
           </View>
         )}
       </ScrollView>
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -224,7 +224,7 @@ const createStyles = (colors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingVertical: 10,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
@@ -244,7 +244,7 @@ const createStyles = (colors) =>
       
     },
     searchContainer: {
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       paddingVertical: 10,
       backgroundColor: colors.background,
     },
@@ -276,7 +276,7 @@ const createStyles = (colors) =>
       fontSize: 15,
       textAlign: "right",
     },
-    scrollContent: { paddingHorizontal: 16, paddingBottom: 80 },
+    scrollContent: { paddingHorizontal: 10, paddingBottom: 120 },
     emptyText: {
       color: colors.textSecondary,
       fontSize: 14,

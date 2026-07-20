@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useFocusEffect } from "expo-router";
 import { getGlobalTheme, subscribeTheme } from "../theme/ThemeContext";
 

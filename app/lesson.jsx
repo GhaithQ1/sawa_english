@@ -10,6 +10,7 @@ import { useScreenTheme } from "../src/hooks/useScreenTheme";
 import { trackEvent, trackScreen } from "../src/analytics";
 import { LESSON_SIZE, getLessons, getLessonProgress, ARABIC_ORDINALS } from "../src/data/lessonHelper";
 import { XP_LEARN, XP_MEMORIZE } from "../data/levels";
+import { initWordState } from "../src/spacedRepetition";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 
 function LessonScreen() {
@@ -27,11 +28,15 @@ function LessonScreen() {
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(null);
   const [reviewedSet, setReviewedSet] = useState(new Set());
+  const [confirmedMessage, setConfirmedMessage] = useState("");
+  const [confirmedType, setConfirmedType] = useState(null);
 
   useEffect(() => {
     trackScreen("lesson");
     loadData();
   }, []);
+
+  useEffect(() => { setConfirmedMessage(""); setConfirmedType(null); }, [currentIdx]);
 
   const loadData = async () => {
     const allWords = getCategoryData(level, type) || [];
@@ -70,6 +75,9 @@ function LessonScreen() {
       const xpRaw = await AsyncStorage.getItem("@user_xp");
       const currentXP = xpRaw ? parseInt(xpRaw, 10) : 0;
       await AsyncStorage.setItem("@user_xp", String(currentXP + XP_LEARN));
+      await initWordState(level, type, wordId, "learning");
+      setConfirmedMessage("تمت إضافتها إلى الكلمات التي تعلمتها");
+      setConfirmedType("learn");
       const mem = { ...memorizedItems };
       delete mem[wordId];
       setMemorizedItems(mem);
@@ -91,6 +99,9 @@ function LessonScreen() {
       const xpRaw = await AsyncStorage.getItem("@user_xp");
       const currentXP = xpRaw ? parseInt(xpRaw, 10) : 0;
       await AsyncStorage.setItem("@user_xp", String(currentXP + XP_MEMORIZE));
+      await initWordState(level, type, wordId, "known");
+      setConfirmedMessage("تمت إضافتها للكلمات التي أعرفها");
+      setConfirmedType("memorize");
       const lrn = { ...learnedItems };
       delete lrn[wordId];
       setLearnedItems(lrn);
@@ -110,7 +121,8 @@ function LessonScreen() {
   };
 
   const saveDailyProgress = async (type) => {
-    const today = new Date().toISOString().split("T")[0];
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     const key = `progress_${today}`;
     const existing = await AsyncStorage.getItem(key);
     const data = existing ? JSON.parse(existing) : { learned: 0, memorized: 0 };
@@ -124,6 +136,9 @@ function LessonScreen() {
   const isMemorized = word ? !!memorizedItems[word.id] : false;
   const isReviewed = word ? reviewedSet.has(word.id) : false;
   const hasAction = isLearned || isMemorized;
+  const confirmColor = isMemorized ? colors.accent : "#4CAF50";
+
+  useEffect(() => { if (word) playAudio(word.word); }, [word?.id]);
 
   const startQuiz = () => {
     router.push({
@@ -174,7 +189,30 @@ function LessonScreen() {
           <Text style={styles.wordEn}>{word.word}</Text>
           <Text style={styles.wordAr}>{word.translation}</Text>
 
+          <View style={styles.actionButtons}>
+            {hasAction ? (
+              <View style={styles.confirmedContainer}>
+                <Ionicons name="checkmark-circle" size={28} color={confirmColor} />
+                <Text style={[styles.confirmedText, { color: confirmColor }]}>{confirmedMessage}</Text>
+              </View>
+            ) : (
+              <>
+      <TouchableOpacity style={[styles.actionBtn, styles.knowBtn]} onPress={() => toggleMemorized(word.id)}>
+         
+                  <Text style={[styles.actionBtnText, { color: "#554300" }]}>أعرفها</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={[styles.actionBtn, styles.learnBtn]} onPress={() => toggleLearned(word.id)}>
+                  
+                  <Text style={[styles.actionBtnText, { color: "#fff" }]}>اتعلمها</Text>
+                </TouchableOpacity>
+          
+              </>
+            )}
+          </View>
+
           <View style={styles.sentences}>
+          <Text style={styles.exaples}>الأمثلة:</Text>
             {word.sentences && word.sentences.map((s, i) => (
               <View key={i} style={styles.sentenceRow}>
                 <View style={styles.sentenceNum}>
@@ -192,41 +230,10 @@ function LessonScreen() {
               </View>
             ))}
           </View>
-
-          <View style={styles.actionButtons}>
-            {isLearned ? (
-              <TouchableOpacity style={[styles.actionBtn, styles.actionBtnActive]} onPress={() => toggleLearned(word.id)}>
-                <Ionicons name="checkmark-circle" size={18} color={colors.textOnAccent} />
-                <Text style={[styles.actionBtnText, { color: colors.textOnAccent }]}>تم التعلم</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity style={[styles.actionBtn, styles.learnBtn]} onPress={() => toggleLearned(word.id)}>
-                <Ionicons name="book-outline" size={18} color={colors.accent} />
-                <Text style={[styles.actionBtnText, { color: colors.accent }]}>تعلّمتها</Text>
-              </TouchableOpacity>
-            )}
-            {isMemorized ? (
-              <TouchableOpacity style={[styles.actionBtn, styles.actionBtnActive]} onPress={() => toggleMemorized(word.id)}>
-                <Ionicons name="checkmark-circle" size={18} color={colors.textOnAccent} />
-                <Text style={[styles.actionBtnText, { color: colors.textOnAccent }]}>معروف</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity style={[styles.actionBtn, styles.knowBtn]} onPress={() => toggleMemorized(word.id)}>
-                <Ionicons name="star-outline" size={18} color={colors.accent} />
-                <Text style={[styles.actionBtnText, { color: colors.accent }]}>أعرفها</Text>
-              </TouchableOpacity>
-            )}
-          </View>
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
-        <View style={styles.dots}>
-          {words.map((_, i) => (
-            <View key={i} style={[styles.dot, i === currentIdx ? styles.dotActive : (reviewedSet.has(words[i]?.id) ? styles.dotDone : styles.dotInactive)]} />
-          ))}
-        </View>
-
         <View style={styles.navRow}>
           <TouchableOpacity
             style={[styles.navBtn, currentIdx === 0 && styles.navBtnDisabled]}
@@ -236,6 +243,12 @@ function LessonScreen() {
             <Ionicons name="chevron-back" size={20} color={currentIdx === 0 ? colors.textTertiary : colors.accent} />
             <Text style={[styles.navBtnText, currentIdx === 0 && { color: colors.textTertiary }]}>سابق</Text>
           </TouchableOpacity>
+
+          <View style={styles.dots}>
+            {words.map((_, i) => (
+              <View key={i} style={[styles.dot, i === currentIdx ? styles.dotActive : (reviewedSet.has(words[i]?.id) ? styles.dotDone : styles.dotInactive)]} />
+            ))}
+          </View>
 
           {currentIdx < words.length - 1 ? (
             <TouchableOpacity
@@ -259,7 +272,7 @@ function LessonScreen() {
           )}
         </View>
       </View>
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -274,7 +287,7 @@ const createStyles = (colors) => StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -292,7 +305,7 @@ const createStyles = (colors) => StyleSheet.create({
     borderColor: colors.accent,
   },
   progressBadgeText: { fontSize: 12, fontWeight: "bold", color: colors.accent },
-  content: { flex: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 80 },
+  content: { flex: 1, paddingHorizontal: 10, paddingTop: 16, paddingBottom: 80 },
   wordCard: {
     backgroundColor: colors.cardBackground,
     borderRadius: 16,
@@ -307,23 +320,24 @@ const createStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.accent + "15",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 5,
   },
   wordEn: {
     fontSize: 28,
     fontWeight: "bold",
     color: colors.textPrimary,
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: 5,
   },
   wordAr: {
     fontSize: 20,
     color: colors.textTertiary,
     textAlign: "center",
-    marginBottom: 20,
+    marginBottom: 10,
   },
   sentences: { gap: 12 },
-  sentenceRow: { flexDirection: "row", gap: 10 },
+  exaples: { fontSize: 18,fontWeight:'bold', color: colors.textPrimary, textAlign: "right", marginTop: 4 },
+  sentenceRow: { flexDirection: "row", gap: 10},
   sentenceNum: {
     width: 24,
     height: 24,
@@ -340,32 +354,32 @@ const createStyles = (colors) => StyleSheet.create({
   sentenceEn: { fontSize: 14, color: colors.textPrimary, flex: 1, lineHeight: 20 },
   sentenceAudio: { padding: 4, marginLeft: 8 },
   sentenceAr: { fontSize: 13, color: colors.textTertiary, textAlign: "right", marginTop: 4 },
-  actionButtons: { flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 20 },
+  actionButtons: { flexDirection: "row", justifyContent: "center", gap: 30, marginBottom: 10 },
   actionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 10,
     paddingVertical: 10,
-    paddingHorizontal: 20,
+    paddingHorizontal: 30,
     borderRadius: 20,
     borderWidth: 1,
   },
-  learnBtn: { borderColor: colors.accent },
-  knowBtn: { borderColor: colors.accent },
+  learnBtn: { backgroundColor: colors.success, borderColor: colors.success },
+  knowBtn: { backgroundColor: colors.accent, borderColor: colors.accent },
   actionBtnActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  actionBtnText: { fontSize: 14, fontWeight: "600" },
+  actionBtnText: { fontSize: 18, fontWeight: 'bold' ,color:colors.textTertiary},
   footer: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginBottom: 12 },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotActive: { backgroundColor: colors.accent, width: 20 },
   dotDone: { backgroundColor: colors.accent + "80" },
   dotInactive: { backgroundColor: colors.border },
-  navRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  navRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center",marginBottom:5 },
   navBtn: { flexDirection: "row", alignItems: "center", gap: 4, padding: 8 },
   navBtnDisabled: { opacity: 0.4 },
   navBtnText: { fontSize: 15, color: colors.accent, fontWeight: "600" },
@@ -379,6 +393,8 @@ const createStyles = (colors) => StyleSheet.create({
     borderRadius: 24,
   },
   quizBtnText: { fontSize: 15, fontWeight: "bold", color: "#202c39" },
+  confirmedContainer: { alignItems: "center", justifyContent: "center" },
+  confirmedText: { fontSize: 16, fontWeight: "600", textAlign: "center" },
   bannerContainer: {
     position: "absolute",
     bottom: 0,

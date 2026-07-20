@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import { useScreenTheme } from "../src/hooks/useScreenTheme";
 import { trackScreen } from "../src/analytics";
 import { getDueWords, recordAnswer, getDueCount, getSRStats, getTodayReviewCount, getWordDetailedStats } from "../src/spacedRepetition";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 
 const shuffleArray = (arr) => {
   const copy = [...arr];
@@ -50,15 +51,50 @@ function ReviewScreen() {
   const [srStats, setSrStats] = useState(null);
   const [todayCount, setTodayCount] = useState(0);
   const [wordStats, setWordStats] = useState([]);
+  const soundCorrect = useRef(null);
+  const soundWrong = useRef(null);
 
-  const getWordData = useCallback((catKey, wordId) => {
-    const catData = getCategoryData(currentLevel, catKey);
+  const getWordData = useCallback((catKey, wordId, level) => {
+    const catData = getCategoryData(level ?? currentLevel, catKey);
     return catData?.find((w) => w.id === wordId) || null;
   }, [currentLevel]);
+
+  const loadSounds = async () => {
+    try {
+      await setAudioModeAsync({ playsInSilentMode: true });
+      const c = createAudioPlayer(require("../assets/sounds/current.mpeg"));
+      c.volume = 0.03;
+      soundCorrect.current = c;
+      const w = createAudioPlayer(require("../assets/sounds/wrong.wav"));
+      w.volume = 1;
+      soundWrong.current = w;
+    } catch (e) {
+      console.error("خطأ في تحميل الصوت:", e);
+    }
+  };
+
+  const playCorrectSound = () => {
+    try {
+      const s = soundCorrect.current;
+      if (s) { s.seekTo(0); s.play(); }
+    } catch (e) { console.error("خطأ في تشغيل الصوت:", e); }
+  };
+
+  const playWrongSound = () => {
+    try {
+      const s = soundWrong.current;
+      if (s) { s.seekTo(0); s.play(); }
+    } catch (e) { console.error("خطأ في تشغيل الصوت:", e); }
+  };
 
   useEffect(() => {
     trackScreen("review");
     loadReviewSession();
+    loadSounds();
+    return () => {
+      if (soundCorrect.current) soundCorrect.current.remove();
+      if (soundWrong.current) soundWrong.current.remove();
+    };
   }, []);
 
   const loadReviewSession = async () => {
@@ -76,7 +112,7 @@ function ReviewScreen() {
 
       const items = [];
       for (const dw of dueWords) {
-        const wordData = getWordData(dw.catKey, dw.wordId);
+        const wordData = getWordData(dw.catKey, dw.wordId, level);
         if (wordData) {
           items.push({
             ...dw,
@@ -95,7 +131,7 @@ function ReviewScreen() {
       setReviewItems(items);
       setTotal(items.length);
       setLoading(false);
-      prepareQuestion(items, 0);
+      prepareQuestion(items, 0, level);
     } catch (error) {
       console.error("خطأ في تحميل المراجعة:", error);
       setLoading(false);
@@ -103,7 +139,7 @@ function ReviewScreen() {
     }
   };
 
-  const prepareQuestion = (items, index) => {
+  const prepareQuestion = (items, index, level) => {
     if (index >= items.length) {
       setFinished(true);
       return;
@@ -120,9 +156,9 @@ function ReviewScreen() {
     if (qType === 0) {
       const allWords = items.map((i) => i.translation);
       const allCatItems = [];
-      const config = getLevelConfig(currentLevel);
+      const config = getLevelConfig(level ?? currentLevel);
       for (const cat of config.categories) {
-        const catData = getCategoryData(currentLevel, cat.key);
+        const catData = getCategoryData(level ?? currentLevel, cat.key);
         if (catData) allCatItems.push(...catData);
       }
       const extraTranslations = shuffleArray(allCatItems)
@@ -139,7 +175,8 @@ function ReviewScreen() {
     setSelectedAnswer(answer);
     const correct = answer === reviewItems[currentIndex].translation;
     setIsCorrect(correct);
-    if (correct) setScore((s) => s + 1);
+    if (correct) { setScore((s) => s + 1); playCorrectSound(); }
+    else playWrongSound();
     recordAnswer(currentLevel, reviewItems[currentIndex].catKey, reviewItems[currentIndex].wordId, correct);
   };
 
@@ -153,7 +190,8 @@ function ReviewScreen() {
       correct = typingValue.trim() === item.translation;
     }
     setIsCorrect(correct);
-    if (correct) setScore((s) => s + 1);
+    if (correct) { setScore((s) => s + 1); playCorrectSound(); }
+    else playWrongSound();
     setCorrectAnswer(questionType === 1 ? item.word : item.translation);
     recordAnswer(currentLevel, item.catKey, item.wordId, correct);
   };
@@ -197,7 +235,7 @@ function ReviewScreen() {
   if (finished) {
     const pct = total > 0 ? Math.round((score / total) * 100) : 0;
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={[styles.headerBar, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
           <View style={{ width: 32 }} />
           <Text style={[styles.headerTitle, { color: colors.accent }]}>نتيجة المراجعة</Text>
@@ -300,9 +338,11 @@ function ReviewScreen() {
             </>
           )}
 
-          <TouchableOpacity style={[styles.finishBtn, { backgroundColor: colors.accent }]} onPress={finishReview}>
-            <Text style={[styles.finishBtnText, { color: colors.textOnAccent }]}>إنهاء</Text>
-          </TouchableOpacity>
+          <View style={{ alignItems: 'center' }}>
+            <TouchableOpacity style={[styles.finishBtn, { backgroundColor: colors.accent }]} onPress={finishReview}>
+              <Text style={[styles.finishBtnText, { color: colors.textOnAccent }]}>إنهاء</Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </View>
     );
@@ -336,24 +376,28 @@ function ReviewScreen() {
             <Text style={[styles.qLabel, { color: colors.textTertiary }]}>اختر المعنى الصحيح</Text>
             <Text style={[styles.qWord, { color: colors.textPrimary }]}>{item.word}</Text>
             <View style={styles.optionsContainer}>
-              {options.map((opt, oi) => {
-                const isSelected = selectedAnswer === opt;
-                let btnStyle = {};
-                if (answered) {
-                  if (opt === item.translation) btnStyle = { backgroundColor: colors.successBg, borderColor: colors.success };
-                  else if (isSelected) btnStyle = { backgroundColor: colors.errorBg, borderColor: colors.error };
-                }
-                return (
-                  <TouchableOpacity
-                    key={oi}
-                    style={[styles.optionBtn, { backgroundColor: colors.card, borderColor: colors.border }, btnStyle]}
-                    onPress={() => !answered && handleMCQAnswer(opt)}
-                    disabled={answered}
-                  >
-                    <Text style={[styles.optionText, { color: colors.textPrimary }]}>{opt}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {[options.slice(0, 2), options.slice(2, 4)].map((row, ri) => (
+                <View key={ri} style={{ flexDirection: "row", gap: 10 }}>
+                  {row.map((opt, oi) => {
+                    const isSelected = selectedAnswer === opt;
+                    let btnStyle = {};
+                    if (answered) {
+                      if (opt === item.translation) btnStyle = { backgroundColor: colors.successBg, borderColor: colors.success };
+                      else if (isSelected) btnStyle = { backgroundColor: colors.errorBg, borderColor: colors.error };
+                    }
+                    return (
+                      <TouchableOpacity
+                        key={oi}
+                        style={[styles.optionBtn, { backgroundColor: colors.card, borderColor: colors.border }, btnStyle]}
+                        onPress={() => !answered && handleMCQAnswer(opt)}
+                        disabled={answered}
+                      >
+                        <Text style={[styles.optionText, { color: colors.textPrimary }]}>{opt}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
           </View>
         )}
@@ -409,7 +453,7 @@ function ReviewScreen() {
           </TouchableOpacity>
         </View>
       )}
-      <View style={styles.bannerContainer}>
+      <View style={[styles.bannerContainer, { paddingBottom: insets.bottom }]}>
         <BannerAd
           unitId="ca-app-pub-2457056647075551/5727883678"
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -428,7 +472,7 @@ const createStyles = (colors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
+      paddingHorizontal: 10,
       borderBottomWidth: 1,
       paddingVertical: 10,
     },
@@ -438,19 +482,26 @@ const createStyles = (colors) =>
     progressText: { fontSize: 14, textAlign: "center", marginBottom: 6 },
     progressBar: { height: 6, borderRadius: 3, overflow: "hidden" },
     progressFill: { height: "100%", borderRadius: 3 },
-    scrollContent: { padding: 20, paddingBottom: 150 },
-    questionCard: { borderRadius: 16, padding: 20, gap: 16 },
+    scrollContent: { padding: 10, },
+    questionCard: { borderRadius: 16, paddingVertical: 20, gap: 16 },
     qLabel: { fontSize: 13, textAlign: "center" },
     qWord: { fontSize: 24, fontWeight: "bold", textAlign: "center" },
     optionsContainer: { gap: 10 },
-    optionBtn: { borderRadius: 12, padding: 16, borderWidth: 1, alignItems: "center" },
-    optionText: { fontSize: 16 },
+    optionBtn: {
+      flex: 1,
+      paddingVertical:30,
+      justifyContent: "center",
+      alignItems: "center",
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    optionText: { fontSize: 16, textAlign: "center" },
     typingInput: { borderRadius: 12, padding: 14, borderWidth: 1, fontSize: 16, textAlign: "right" },
     submitBtn: { borderRadius: 12, padding: 14, alignItems: "center", marginTop: 8 },
     submitBtnText: { fontSize: 16, fontWeight: "bold" },
     feedbackCard: {
       flexDirection: "row",
-      alignItems: "center",
+      // alignItems: "center",
       gap: 12,
       borderRadius: 12,
       padding: 14,
@@ -474,7 +525,7 @@ const createStyles = (colors) =>
     resultPct: { fontSize: 20, marginTop: 4 },
     resultMsg: { fontSize: 14, marginTop: 8, textAlign: "center" },
     noReviews: { fontSize: 14, marginVertical: 20 },
-    finishBtn: { borderRadius: 12, paddingVertical: 12, paddingHorizontal: 40, marginTop: 20 },
+    finishBtn: { borderRadius: 12, paddingVertical: 12, paddingHorizontal: 40, marginTop: 20, alignItems: 'center' },
   finishBtnText: { fontSize: 16, fontWeight: "bold" },
   sectionDivider: { borderBottomWidth: 1, marginVertical: 16 },
   sectionTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 12, textAlign: "center" },

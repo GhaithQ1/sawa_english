@@ -16,9 +16,13 @@ import { useState, useEffect, useMemo } from "react";
 import { useScreenTheme } from "../src/hooks/useScreenTheme";
 import { trackScreen } from "../src/analytics";
 import { onAppOpenDone } from "../src/adState";
-export default function Index() {
+
+let _navigatedHome = false;
+
 I18nManager.allowRTL(false);
 I18nManager.forceRTL(false);
+
+export default function Index() {
   const insets = useSafeAreaInsets();
   const { colors } = useScreenTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -29,15 +33,16 @@ I18nManager.forceRTL(false);
     trackScreen("index");
     (async () => {
       const level = await AsyncStorage.getItem("@selected_level");
-      if (level) {
+      if (level && !_navigatedHome) {
+        _navigatedHome = true;
         onAppOpenDone(() => router.replace('/home'));
-      } else {
+      } else if (!level) {
         setChecking(false);
       }
     })();
   }, []);
 
-  if (checking) return null;
+  if (checking) return <View style={{ flex: 1, backgroundColor: "#05101c" }} />;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -125,7 +130,7 @@ const createStyles = (colors) => StyleSheet.create({
     fontWeight: "bold",
     color: colors.accent,
     backgroundColor: "rgba(243,192,0,0.12)",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
     marginBottom: 16,

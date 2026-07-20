@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sawa English",
     "slug": "sawa-english",
-    "version": "1.1.6",
+    "version": "2.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/image.png",
     "scheme": "reactnativetutorial",
@@ -34,10 +34,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/image.png",
-          "imageWidth": 200,
+          "image": "./assets/images/Designer.png",
+          "imageWidth": 140,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#05101c"
         }
       ],
       "expo-secure-store",
@@ -63,7 +63,18 @@
       ],
       "@react-native-firebase/crashlytics",
       "@react-native-firebase/analytics",
-   
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraMavenRepos": [
+              "https://artifacts.applovin.com/android",
+              "https://artifact.bytedance.com/repository/pangle"
+            ]
+          }
+        }
+      ],
+      "./plugins/withAdMediation"
     ],
     "experiments": {
       "typedRoutes": true,

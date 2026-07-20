@@ -47,11 +47,12 @@ function StatsScreen() {
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        const key = `progress_${d.toISOString().split("T")[0]}`;
+        const key = `progress_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const data = await AsyncStorage.getItem(key);
-        const parsed = data ? JSON.parse(data) : { learned: 0, memorized: 0 };
+        const parsed = data ? JSON.parse(data) : {};
         days.push({
-          ...parsed,
+          learned: parsed.learned || 0,
+          memorized: parsed.memorized || 0,
           total: (parsed.learned || 0) + (parsed.memorized || 0),
           dayName: dayNames[d.getDay()],
         });
@@ -69,10 +70,13 @@ function StatsScreen() {
       for (let i = 0; i < 365; i++) {
         const d = new Date(today);
         d.setDate(d.getDate() - i);
-        const key = `progress_${d.toISOString().split("T")[0]}`;
+        const key = `progress_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const data = await AsyncStorage.getItem(key);
-        if (data && JSON.parse(data).learned > 0) streak++;
-        else break;
+        if (data) {
+          const p = JSON.parse(data);
+          if (p.opened) streak++;
+          else break;
+        } else break;
       }
       return streak;
     } catch {
@@ -96,11 +100,11 @@ function StatsScreen() {
 
         const totalInSr = catSr.learning + catSr.known + catSr.mastered + catSr.hard;
         statsData[cat.key] = {
-          learned: totalInSr,
+          learned: catSr.learning + catSr.hard,
           memorized: catSr.known + catSr.mastered,
           total,
-          learnedPercent: total > 0 ? (totalInSr / total) * 100 : 0,
-          memorizedPercent: total > 0 ? (catSr.mastered / total) * 100 : 0,
+          learnedPercent: total > 0 ? ((catSr.learning + catSr.hard) / total) * 100 : 0,
+          memorizedPercent: total > 0 ? ((catSr.known + catSr.mastered) / total) * 100 : 0,
         };
       }
       setStats(statsData);
@@ -156,18 +160,18 @@ function StatsScreen() {
             <Ionicons name="flame" size={20} color={colors.flame} />
             <Text style={styles.streakText}>{streakCount}</Text>
           </TouchableOpacity>
-          {reviewCount > 0 && (
-            <TouchableOpacity
-              style={styles.headerNotifBtn}
-              onPress={() => router.push("/review")}
-              activeOpacity={0.6}
-            >
-              <Ionicons name="notifications-outline" size={20} color={colors.accent} />
+          <TouchableOpacity
+            style={styles.headerNotifBtn}
+            onPress={() => router.push("/review")}
+            activeOpacity={0.6}
+          >
+            <Ionicons name="notifications-outline" size={20} color={colors.accent} />
+            {reviewCount > 0 && (
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>{reviewCount}</Text>
               </View>
-            </TouchableOpacity>
-          )}
+            )}
+          </TouchableOpacity>
         </View>
         <Text style={styles.headerTitle}>الملف الشخصي</Text>
         <TouchableOpacity onPress={toggleTheme} style={styles.headerThemeBtn} activeOpacity={0.6}>
@@ -175,10 +179,7 @@ function StatsScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+      <View style={[styles.scrollContent, { flex: 1 }]}>
           <TouchableOpacity
             style={styles.changeLevelBtn}
             onPress={() => router.push("/change_level")}
@@ -325,8 +326,6 @@ function StatsScreen() {
             </TouchableOpacity>
           </Modal>
 
-       
-
           {xpData && (
             <View style={styles.xpCard}>
               <View style={styles.xpHeader}>
@@ -344,7 +343,7 @@ function StatsScreen() {
                 </View>
                 <View style={styles.xpInfo}>
                   <Text style={styles.xpLevel}>
-                    المستوى {xpData.current.level} - {xpData.current.title}
+                    المستوى {xpData.current.level}
                   </Text>
                   {xpData.next && (
                     <Text style={styles.xpCount}>
@@ -383,88 +382,48 @@ function StatsScreen() {
             </View>
           )}
 
-          <Text style={styles.sectionTitle}>التقدم اليومي</Text>
-          {dailyData.length > 0 && (
-            <View style={styles.chartCard}>
-              <View style={styles.chartRow}>
-                {dailyData.map((day, idx) => {
-                  const maxVal = Math.max(...dailyData.map((d) => d.total), 1);
-                  const barPx = Math.max(
-                    Math.round((day.total / maxVal) * 40),
-                    3,
-                  );
-                  return (
-                    <View key={idx} style={styles.chartBarWrap}>
-                      <View style={[styles.chartBar, { height: barPx }]} />
-                      <Text style={styles.chartBarLabel}>{day.dayName}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>التقدم اليومي</Text>
+            {dailyData.length > 0 && (
+              <>
+                <View style={styles.todayCard}>
+                  <View style={styles.todayRow}>
+                    <View style={styles.todayItem}>
+                      <Text style={styles.todayNum}>{dailyData[6].learned}</Text>
+                      <Text style={styles.todayLabel}>كلمات تعلمتها</Text>
                     </View>
-                  );
-                })}
-              </View>
-            </View>
-          )}
+                    <View style={styles.todayDivider} />
+                    <View style={styles.todayItem}>
+                      <Text style={styles.todayNum}>{dailyData[6].memorized}</Text>
+                      <Text style={styles.todayLabel}>كلمات أعرفها</Text>
+                    </View>
+                    <View style={styles.todayDivider} />
+                    <View style={styles.todayItem}>
+                      <Text style={styles.todayNum}>{dailyData[6].total}</Text>
+                      <Text style={styles.todayLabel}>المجموع</Text>
+                    </View>
+                  </View>
+                </View>
+                <View style={styles.chartCard}>
+                  <View style={styles.chartRow}>
+                    {dailyData.map((day, idx) => {
+                      const maxVal = Math.max(...dailyData.map((d) => d.total), 1);
+                      return (
+                        <View key={idx} style={styles.chartBarWrap}>
+                          <View style={{ flex: maxVal - day.total }} />
+                          <Text style={styles.chartValue}>{day.total > 0 ? day.total : ''}</Text>
+                          <View style={[styles.chartBar, { flex: day.total || 0.01 }]} />
+                          <Text style={styles.chartBarLabel}>{idx === 6 ? 'اليوم' : day.dayName}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              </>
+            )}
+          </View>
 
-          <Text style={styles.sectionTitle}>التقدم حسب التصنيف</Text>
-
-          {config &&
-            config.categories.map((cat) => {
-              const s = stats[cat.key] || {
-                learned: 0,
-                memorized: 0,
-                total: 0,
-                learnedPercent: 0,
-                memorizedPercent: 0,
-              };
-              const lPct = Math.round(s.learnedPercent);
-              const mPct = Math.round(s.memorizedPercent);
-              return (
-                <TouchableOpacity
-                  key={cat.key}
-                  style={styles.catCard}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/category_detail",
-                      params: { type: cat.key },
-                    })
-                  }
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.catHeader}>
-                    <Text style={styles.catCounts}>
-                      {s.learned + s.memorized}/{s.total}
-                    </Text>
-                    <View style={styles.catNameGroup}>
-                      <Ionicons
-                        name={cat.icon}
-                        size={20}
-                        color={colors.textSecondary}
-                      />
-                      <Text style={styles.catName}>{cat.ar}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.progressRow}>
-                    <View style={styles.progressBg}>
-                      <View
-                        style={[
-                          styles.progressFillLearn,
-                          { width: lPct + "%" },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.progressLabel}>تعلم {lPct}%</Text>
-                  </View>
-                  <View style={styles.progressRow}>
-                    <View style={styles.progressBg}>
-                      <View
-                        style={[styles.progressFillMem, { width: mPct + "%" }]}
-                      />
-                    </View>
-                    <Text style={styles.progressLabel}>عرف {mPct}%</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-        </ScrollView>
+        </View>
 
       {loading && (
         <View style={[StyleSheet.absoluteFill, styles.loadingOverlay]}>
@@ -487,7 +446,7 @@ const createStyles = (colors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -558,7 +517,7 @@ const createStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: 12,
     paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     marginTop: 6,
     borderWidth: 1,
     borderColor: colors.border,
@@ -688,6 +647,7 @@ const createStyles = (colors) => StyleSheet.create({
     textAlign: "right",
   },
   chartCard: {
+    flex: 1,
     backgroundColor: colors.card,
     borderRadius: 12,
     padding: 14,
@@ -705,22 +665,57 @@ const createStyles = (colors) => StyleSheet.create({
   },
   chartRow: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    height: 46,
+    alignItems: "stretch",
+    flex: 1,
     gap: 4,
   },
-  chartBarWrap: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
+  chartBarWrap: { flex: 1, alignItems: "center" },
+  chartValue: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
   chartBar: {
-    width: "100%",
+    width: 22,
     backgroundColor: colors.accent,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
   },
   chartBarLabel: {
     fontSize: 8,
     color: colors.textSecondary,
     marginTop: 3,
     textAlign: "center",
+  },
+  todayCard: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  todayRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  todayItem: { alignItems: "center" },
+  todayNum: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: colors.accent,
+  },
+  todayLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  todayDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: colors.border,
   },
   catCard: {
     backgroundColor: colors.card,
